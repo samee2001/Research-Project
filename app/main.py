@@ -37,7 +37,7 @@ ASR_MODEL_PATH = os.getenv("ASR_MODEL_PATH", "seniruk/whisper-small-si")
 
 
 def load_asr_model():
-    """Load the ASR model from local path or Hugging Face"""
+    # """Load the ASR model from local path or Hugging Face"""
     global asr_model, model_loaded, model_loading
     
     if model_loaded:
