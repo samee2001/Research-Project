@@ -5,7 +5,7 @@ A voice-enabled Sinhala chatbot that uses speech recognition, AI chat, and text-
 ## Features
 
 - 🎤 **Voice Recording** - Record your voice in Sinhala
-- 🔊 **Speech-to-Text** - Converts Sinhala speech to text using Whisper ASR (`seniruk/whisper-small-si`)
+- 🔊 **Speech-to-Text** - Converts Sinhala speech to text using Whisper ASR 
 - 🤖 **AI Chat** - Get intelligent responses from Google Gemini AI
 - 🔈 **Text-to-Speech** - Listen to responses in Sinhala using Google TTS
 - 💬 **Conversation History** - Maintains context across messages
@@ -128,7 +128,7 @@ http://localhost:8000
 ## Technical Details
 
 ### Speech-to-Text (ASR)
-- Model: `seniruk/whisper-small-si` (Hugging Face)
+- Model: `whisper-small-si` (Hugging Face)
 - Optimized for Sinhala language
 - Accepts WAV audio format at 16kHz
 
@@ -179,6 +179,5 @@ This project is for educational purposes.
 
 ## Acknowledgments
 
-- [Whisper ASR Model](https://huggingface.co/seniruk/whisper-small-si) by seniruk
 - [Google Gemini AI](https://ai.google.dev/)
 - [Google Text-to-Speech](https://gtts.readthedocs.io/)
