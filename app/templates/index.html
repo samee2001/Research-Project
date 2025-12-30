@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sinhala Chatbot - සිංහල චැට්බොට්</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Hero Section -->
+        <header class="hero">
+            <div class="hero-content">
+                <h1 class="title">
+                    <span class="title-en">Sinhala Chatbot</span>
+                    <span class="title-si">සිංහල චැට්බොට්</span>
+                </h1>
+                <p class="subtitle">Speak in Sinhala, get intelligent responses</p>
+            </div>
+        </header>
+
+        <!-- Main Chat Area -->
+        <main class="chat-area">
+            <!-- Status Indicator -->
+            <div class="status-bar">
+                <div class="status-indicator" id="statusIndicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Ready</span>
+                </div>
+                <button class="clear-btn" id="clearHistoryBtn" title="Clear conversation">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            </div>
+
+            <!-- Chat Messages Container -->
+            <div class="chat-container" id="chatContainer">
+                <div class="welcome-message">
+                    <i class="fas fa-robot"></i>
+                    <p>ආයුබෝවන්! Press the microphone to start speaking.</p>
+                    <p class="welcome-hint">මයික්‍රෆෝනය ඔබා කතා කරන්න</p>
+                </div>
+            </div>
+
+            <!-- Recording Controls -->
+            <div class="controls">
+                <!-- Recording Timer -->
+                <div class="recording-timer" id="recordingTimer">
+                    <span class="timer-dot"></span>
+                    <span class="timer-text">00:00</span>
+                </div>
+
+                <!-- Main Mic Button -->
+                <div class="mic-container">
+                    <button class="mic-btn" id="micBtn" title="Click to record">
+                        <i class="fas fa-microphone"></i>
+                        <div class="pulse-ring"></div>
+                    </button>
+                    <span class="mic-label">Tap to speak</span>
+                </div>
+
+                <!-- Audio Visualizer -->
+                <div class="visualizer" id="visualizer">
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                    <div class="bar"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Response Section -->
+        <section class="response-section" id="responseSection">
+            <!-- User Input Display -->
+            <div class="input-display" id="inputDisplay">
+                <div class="section-header">
+                    <i class="fas fa-user"></i>
+                    <span>Your Message</span>
+                </div>
+                <div class="text-content" id="userText">
+                    <p class="placeholder">Your transcribed message will appear here...</p>
+                </div>
+            </div>
+
+            <!-- Bot Response Display -->
+            <div class="response-display" id="responseDisplay">
+                <div class="section-header">
+                    <i class="fas fa-robot"></i>
+                    <span>Bot Response</span>
+                    <button class="speaker-btn" id="speakerBtn" title="Listen to response" disabled>
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                </div>
+                <div class="text-content" id="botText">
+                    <p class="placeholder">Bot response will appear here...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loadingOverlay">
+            <div class="loader">
+                <div class="spinner"></div>
+                <p id="loadingText">Processing...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/script.js"></script>
+</body>
+</html>
