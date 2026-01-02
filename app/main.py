@@ -13,8 +13,9 @@ from fastapi.middleware.cors import CORSMiddleware
 import google.generativeai as genai
 from gtts import gTTS
 import torch
-import librosa
+import soundfile as sf
 import numpy as np
+from scipy import signal
 
 # Load environment variables
 load_dotenv()
@@ -32,12 +33,15 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 if GEMINI_API_KEY:
     genai.configure(api_key=GEMINI_API_KEY)
 
-# ASR Model path - can be local folder or Hugging Face model ID
-ASR_MODEL_PATH = os.getenv("ASR_MODEL_PATH", "seniruk/whisper-small-si")
+# Local model path (relative to project root)
+LOCAL_MODEL_PATH = Path(__file__).resolve().parent.parent / "final_model"
+
+# Fallback Hugging Face ASR Model
+HUGGINGFACE_MODEL_ID = "seniruk/whisper-small-si"
 
 
 def load_asr_model():
-    # """Load the ASR model from local path or Hugging Face"""
+    """Load the ASR model - tries local model first, falls back to Hugging Face"""
     global asr_model, model_loaded, model_loading
     
     if model_loaded:
@@ -45,82 +49,105 @@ def load_asr_model():
     
     model_loading = True
     
-    # Resolve model path
-    model_path = ASR_MODEL_PATH
-    
-    # Check if it's a local path (relative to app directory)
-    if model_path.startswith("./") or model_path.startswith("../"):
-        local_path = Path(__file__).resolve().parent.parent / model_path.lstrip("./")
-        if local_path.exists():
-            model_path = str(local_path)
-            print("=" * 50)
-            print(f"Loading LOCAL ASR model from:")
-            print(f"  {model_path}")
-            print("=" * 50)
-        else:
-            print(f"⚠ Local model not found at: {local_path}")
-            print(f"  Falling back to Hugging Face: seniruk/whisper-small-si")
-            model_path = "seniruk/whisper-small-si"
-    else:
-        print("=" * 50)
-        print(f"Loading ASR model: {model_path}")
-        print("This may take a minute on first run...")
-        print("=" * 50)
-    
     from transformers import WhisperProcessor, WhisperForConditionalGeneration
     
-    processor = WhisperProcessor.from_pretrained(model_path)
-    model = WhisperForConditionalGeneration.from_pretrained(model_path)
+    processor = None
+    model = None
+    model_source = None
+    
+    # Try loading from local path first
+    if LOCAL_MODEL_PATH.exists():
+        print("=" * 50)
+        print(f"Loading ASR model from local path: {LOCAL_MODEL_PATH}")
+        print("=" * 50)
+        try:
+            processor = WhisperProcessor.from_pretrained(str(LOCAL_MODEL_PATH))
+            model = WhisperForConditionalGeneration.from_pretrained(str(LOCAL_MODEL_PATH), torch_dtype=torch.float32)
+            model_source = "local"
+            print("✓ Local model loaded successfully!")
+        except Exception as e:
+            print(f"⚠ Failed to load local model: {str(e)}")
+            print("Falling back to Hugging Face model...")
+            processor = None
+            model = None
+    else:
+        print(f"⚠ Local model not found at: {LOCAL_MODEL_PATH}")
+        print("Falling back to Hugging Face model...")
+    
+    # Fall back to Hugging Face if local model failed
+    if model is None:
+        print("=" * 50)
+        print(f"Loading ASR model from Hugging Face: {HUGGINGFACE_MODEL_ID}")
+        print("This may take a minute on first run...")
+        print("=" * 50)
+        processor = WhisperProcessor.from_pretrained(HUGGINGFACE_MODEL_ID)
+        model = WhisperForConditionalGeneration.from_pretrained(HUGGINGFACE_MODEL_ID, torch_dtype=torch.float32)
+        model_source = "huggingface"
+        print("✓ Hugging Face model loaded successfully!")
     
     # Optimize for inference
-    model.eval()  # Set to evaluation mode
+    model.eval()
     
     device = "cpu"
     if torch.cuda.is_available():
         device = "cuda"
+        model = model.half()  # Use float16 on GPU
         model = model.to("cuda")
-        print("✓ Using GPU for faster inference")
+        print("✓ Using GPU with float16 for faster inference")
     else:
-        # Use torch.compile for CPU optimization (Python 3.9+)
-        try:
-            model = torch.compile(model, mode="reduce-overhead")
-            print("✓ Using torch.compile optimization")
-        except Exception:
-            print("ℹ Running on CPU (slower)")
+        print("ℹ Running on CPU")
     
     asr_model = {
-        "type": "transformers",
         "processor": processor,
         "model": model,
-        "device": device
+        "device": device,
+        "source": model_source
     }
     
     model_loaded = True
     model_loading = False
-    print("✓ Model loaded successfully!")
+    print(f"✓ Model ready! (Source: {model_source})")
     return asr_model
 
 
 def transcribe_audio(audio_path: str) -> str:
-    """Transcribe audio file to text"""
+    """Transcribe audio file to text - optimized"""
     global asr_model
     
     processor = asr_model["processor"]
     model = asr_model["model"]
     device = asr_model["device"]
     
-    # Load and resample audio
-    audio_array, _ = librosa.load(audio_path, sr=16000)
+    # Fast audio loading with soundfile (faster than librosa)
+    audio_array, sample_rate = sf.read(audio_path)
+    
+    # Convert stereo to mono if needed
+    if len(audio_array.shape) > 1:
+        audio_array = audio_array.mean(axis=1)
+    
+    # Resample to 16kHz if needed (Whisper requirement)
+    if sample_rate != 16000:
+        num_samples = int(len(audio_array) * 16000 / sample_rate)
+        audio_array = signal.resample(audio_array, num_samples)
+    
+    # Ensure float32
+    audio_array = audio_array.astype(np.float32)
     
     # Process input
     inputs = processor(audio_array, sampling_rate=16000, return_tensors="pt").input_features
     
     if device == "cuda":
-        inputs = inputs.to("cuda")
+        inputs = inputs.half().to("cuda")
     
-    # Generate transcription (no gradient needed)
+    # Generate with optimized parameters for speed
     with torch.no_grad():
-        predicted_ids = model.generate(inputs, max_length=448)
+        predicted_ids = model.generate(
+            inputs,
+            max_length=225,           # Shorter max length
+            num_beams=1,              # Greedy decoding (fastest)
+            do_sample=False,
+            use_cache=True
+        )
     
     return processor.batch_decode(predicted_ids, skip_special_tokens=True)[0].strip()
 
@@ -162,7 +189,8 @@ async def home(request: Request):
 @app.get("/api/model-status")
 async def get_model_status():
     """Check if ASR model is loaded"""
-    return JSONResponse({"loaded": model_loaded, "loading": model_loading})
+    source = asr_model.get("source", None) if asr_model else None
+    return JSONResponse({"loaded": model_loaded, "loading": model_loading, "source": source})
 
 
 @app.post("/api/speech-to-text")
